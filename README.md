@@ -2,6 +2,28 @@
 
 Week 10 uses RadioML RML2016.10a for data exploration, signal visualization, and a VT-CNN2 baseline.
 
+## VT-CNN2 baseline architecture
+
+`build_model()` in `baseline.py` follows Table 1 of the project brief. The input is the 2 × 128 I/Q frame, with a channel dimension added for Conv2D: `(2, 128, 1)`.
+
+| Layer | Details | Activation / regularization | Output shape | Parameters |
+| --- | --- | --- | --- | ---: |
+| Input | I/Q frame | | (2, 128, 1) | 0 |
+| Conv2D | 256 filters, kernel 1 × 3 | ReLU | (2, 126, 256) | 1,024 |
+| Dropout | | rate 0.5 | (2, 126, 256) | 0 |
+| Conv2D | 80 filters, kernel 2 × 3 | ReLU | (1, 124, 80) | 122,960 |
+| Dropout | | rate 0.5 | (1, 124, 80) | 0 |
+| Flatten | | | (9920) | 0 |
+| Dense | 128 units | ReLU | (128) | 1,269,888 |
+| Dropout | | rate 0.5 | (128) | 0 |
+| Dense (output) | 11 units | Softmax | (11) | 1,419 |
+
+Total trainable parameters: 1,395,291.
+
+**No padding.** Table 1 does not specify any padding, so the model has no zero-padding layers and both convolutions use the Keras default, `padding="valid"`. The model also has no pooling layers.
+
+**Settings not specified in Table 1.** These are our choices: Glorot uniform initialization for the convolutions and the output layer, He normal initialization for the 128-unit dense layer, the Adam optimizer with a learning rate of 0.001, sparse categorical cross-entropy loss, and a batch size of 1,024.
+
 ## Run locally
 
 1. Open a terminal in this directory. Use Python 3.11 for a new environment and install the dependencies with `python -m pip install -r requirements.txt`. Select that environment as the notebook kernel. The baseline also runs from the terminal without Jupyter.
@@ -13,7 +35,7 @@ Week 10 uses RadioML RML2016.10a for data exploration, signal visualization, and
    python baseline.py --dataset dataset/RML2016.10a_dict.pkl
    ```
 
-   The default limit is 50 epochs with early stopping after 10 epochs without validation-loss improvement. Use `--epochs` to set a shorter run, and use `--output-dir` to keep multiple experiments separate. The default batch size is 1,024, as specified in Table 1 of the brief. CPU-only training can take substantially longer than GPU training.
+   The default limit is 50 epochs with early stopping after 10 epochs without validation-loss improvement. Use `--epochs` to set a shorter run, and use `--output-dir` to keep multiple experiments separate. The default batch size is 1,024, which is our own choice. CPU-only training can take substantially longer than GPU training.
 
 5. Open `results/models/` for the best validation-loss weights and architecture summary, `results/metrics/` for provenance, split artifacts, training history, and evaluation tables, and `results/figures/` for the signal plots and baseline results.
 
@@ -27,4 +49,4 @@ The local archive is 228,491,318 bytes and has SHA-256 `7a1603dd61e557f45b6e113d
 
 Dataset publisher and description: [DeepSig RadioML datasets](https://www.deepsig.ai/datasets/).
 
-The local run used the existing Windows environment with Python 3.14.8, TensorFlow 2.22.0-rc0 on CPU, NumPy 2.5.3, scikit-learn 1.9.1, and Matplotlib 3.11.2.
+An earlier run, made before the architecture was corrected to match Table 1, used a Windows environment with Python 3.14.8, TensorFlow 2.22.0-rc0 on CPU, NumPy 2.5.3, scikit-learn 1.9.1, and Matplotlib 3.11.2. Its results do not apply to the current model.

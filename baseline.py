@@ -15,19 +15,17 @@ from radioml import ROOT, SEED, load_dataset, prepare_dataset
 
 
 def build_model():
-    """Build the assignment's reference VT-CNN2 for (2, 128, 1) I/Q frames."""
+    """Build VT-CNN2 as listed in Table 1 of the brief, for (2, 128, 1) I/Q frames."""
     layers = tf.keras.layers
     return tf.keras.Sequential([
         layers.Input(shape=(2, 128, 1)),
-        layers.ZeroPadding2D((0, 2)),
         layers.Conv2D(256, (1, 3), activation="relu", kernel_initializer="glorot_uniform"),
-        layers.Dropout(0.6),
-        layers.ZeroPadding2D((0, 2)),
+        layers.Dropout(0.5),
         layers.Conv2D(80, (2, 3), activation="relu", kernel_initializer="glorot_uniform"),
-        layers.Dropout(0.6),
+        layers.Dropout(0.5),
         layers.Flatten(),
-        layers.Dense(256, activation="relu", kernel_initializer="he_normal"),
-        layers.Dropout(0.6),
+        layers.Dense(128, activation="relu", kernel_initializer="he_normal"),
+        layers.Dropout(0.5),
         layers.Dense(11, activation="softmax"),
     ], name="VT_CNN2")
 
