@@ -1,0 +1,71 @@
+{
+  "all_examples_assigned_once": true,
+  "class_mapping": {
+    "8PSK": 0,
+    "AM-DSB": 1,
+    "AM-SSB": 2,
+    "BPSK": 3,
+    "CPFSK": 4,
+    "GFSK": 5,
+    "PAM4": 6,
+    "QAM16": 7,
+    "QAM64": 8,
+    "QPSK": 9,
+    "WBFM": 10
+  },
+  "dataset": "RadioML RML2016.10a",
+  "epsilon": 1e-08,
+  "label_dtype": "int64",
+  "model_signal_shape": [
+    2,
+    128,
+    1
+  ],
+  "normalization": "l2_per_frame",
+  "normalization_fitted_on": "no_global_fit_each_frame_normalized_independently",
+  "num_classes": 11,
+  "num_examples": 220000,
+  "num_snr_levels": 20,
+  "original_signal_shape": [
+    2,
+    128
+  ],
+  "random_seed": 42,
+  "signal_dtype": "float32",
+  "snr_dtype": "int16",
+  "snr_levels_db": [
+    -20,
+    -18,
+    -16,
+    -14,
+    -12,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0,
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    14,
+    16,
+    18
+  ],
+  "split_counts": {
+    "test": 33000,
+    "training": 154000,
+    "validation": 33000
+  },
+  "split_indices_disjoint": true,
+  "split_ratios": {
+    "test": 0.15,
+    "training": 0.7,
+    "validation": 0.15
+  },
+  "stratification": "joint_modulation_class_and_snr",
+  "vt_cnn2_channel_dimension_added": true
+}
