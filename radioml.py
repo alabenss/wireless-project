@@ -43,7 +43,13 @@ def extract_dataset(archive_path):
 
 
 def load_dataset(root=ROOT, dataset_path=None):
-    """Load a trusted local archive or pickle and validate its structure."""
+    """Load local RadioML frames and return them with their file provenance.
+
+    With no explicit path, look in dataset/ and the project root. Prefer an
+    existing recognized pickle so repeat runs can skip extraction. The returned
+    dictionary maps (modulation, SNR in dB) to float32 arrays of shape
+    (1000, 2, 128), where the second axis contains I and Q.
+    """
     if dataset_path is None:
         candidates = [
             folder / name
@@ -95,7 +101,12 @@ def load_dataset(root=ROOT, dataset_path=None):
 
 
 def encode_dataset(data):
-    """Order examples by class and SNR and keep both labels aligned."""
+    """Return aligned signals, class IDs, SNR values, and the class mapping.
+
+    Sort by modulation name and then SNR so a saved index identifies the same
+    frame when the same dataset is loaded again. Each row of the (N, 2, 128)
+    signal array has one integer target and one SNR value in dB.
+    """
     labels = sorted({name for name, _ in data})
     snrs = sorted({snr for _, snr in data})
     mapping = {name: index for index, name in enumerate(labels)}
@@ -108,15 +119,22 @@ def encode_dataset(data):
 
 
 def split_dataset(targets, levels):
-    """Return disjoint training, validation, and test indices."""
+    """Return (train, validation, test) index arrays and counts per stratum.
+
+    Stratify by the joint (class ID, SNR) group, so each split keeps the same
+    class and noise-level balance. The count table has one row per split and
+    one column per group, ordered by class ID and then SNR.
+    """
     snrs, snr_indices = np.unique(levels, return_inverse=True)
     strata = targets * len(snrs) + snr_indices
+    # Keep 70% for training, then halve the remaining 30% for validation and test.
     train, remaining = train_test_split(
         np.arange(len(targets)), test_size=0.30, stratify=strata, random_state=SEED
     )
     val, test = train_test_split(
         remaining, test_size=0.50, stratify=strata[remaining], random_state=SEED
     )
+    # Comparing with the full index range detects both overlaps and missing frames.
     if not np.array_equal(np.sort(np.concatenate([train, val, test])), np.arange(len(targets))):
         raise ValueError("Splits must cover each observation exactly once")
     counts = np.stack([np.bincount(strata[part], minlength=220) for part in (train, val, test)])
@@ -126,12 +144,20 @@ def split_dataset(targets, levels):
 
 
 def prepare_dataset(data, metadata, metrics_dir):
-    """Fit normalization on train, apply to all splits, and save the audit artifacts."""
+    """Prepare (signals, class IDs, SNRs) for the train, validation, and test splits.
+
+    Estimate separate I and Q means and standard deviations on training frames.
+    Apply those same parameters to all splits and add the final input channel
+    dimension. Save the file provenance, class mapping, split indices and
+    counts, and normalization parameters in metrics_dir.
+    """
     signals, targets, levels, mapping = encode_dataset(data)
     indices, counts = split_dataset(targets, levels)
     train_signals = signals[indices[0]]
+    # Reduce over frames and sample positions, preserving separate I and Q values.
     mean = train_signals.mean(axis=(0, 2), keepdims=True, dtype=np.float64).astype(np.float32)
     std = train_signals.std(axis=(0, 2), keepdims=True, dtype=np.float64).astype(np.float32)
+    # Keep the denominator positive even if a channel has zero variance.
     std = np.maximum(std, 1e-8)
     del train_signals
     prepared = []
@@ -139,6 +165,7 @@ def prepare_dataset(data, metadata, metrics_dir):
         normalized = (signals[part] - mean) / std
         if not np.isfinite(normalized).all():
             raise ValueError("Non-finite normalized signal")
+        # The last axis is the Conv2D input channel. SNR stays as evaluation metadata.
         prepared.append((normalized[..., None], targets[part], levels[part]))
 
     metrics_dir.mkdir(parents=True, exist_ok=True)

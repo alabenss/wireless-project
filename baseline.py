@@ -15,6 +15,7 @@ from radioml import ROOT, SEED, load_dataset, prepare_dataset
 
 
 def build_model():
+    """Build the assignment's reference VT-CNN2 for (2, 128, 1) I/Q frames."""
     layers = tf.keras.layers
     return tf.keras.Sequential([
         layers.Input(shape=(2, 128, 1)),
@@ -32,6 +33,7 @@ def build_model():
 
 
 def evaluate(model, test, names, batch_size, metrics_dir, figures_dir):
+    """Score a selected checkpoint on held-out I/Q frames and save the evaluation."""
     signals, labels, snrs = test
     start = time.perf_counter()
     probabilities = model.predict(signals, batch_size=batch_size, verbose=1)
@@ -42,6 +44,7 @@ def evaluate(model, test, names, batch_size, metrics_dir, figures_dir):
         labels, predicted, labels=class_ids, average="macro", zero_division=0
     )
 
+    # Group predictions by the recorded SNR after inference.
     snr_rows = []
     for snr in np.unique(snrs):
         mask = snrs == snr
@@ -88,6 +91,7 @@ def evaluate(model, test, names, batch_size, metrics_dir, figures_dir):
 
 
 def train_baseline(prepared, metadata, output_dir=ROOT / "results", epochs=50, batch_size=1024):
+    """Fit on training frames, select by validation loss, and score on test frames."""
     tf.keras.utils.set_random_seed(SEED)
     tf.keras.backend.set_image_data_format("channels_last")
     metrics_dir = output_dir / "metrics"
@@ -121,6 +125,7 @@ def train_baseline(prepared, metadata, output_dir=ROOT / "results", epochs=50, b
         epochs=epochs, callbacks=callbacks, verbose=2,
     ).history
     training_seconds = time.perf_counter() - start
+    # Restore the lowest-validation-loss weights before the held-out evaluation.
     model.load_weights(weights_path)
 
     fig, ax = plt.subplots(figsize=(7, 4), layout="constrained")
