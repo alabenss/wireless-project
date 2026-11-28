@@ -1,0 +1,322 @@
+"""Build the Week 10 report and speaking notes from saved experiment outputs."""
+
+import csv
+import json
+from pathlib import Path
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.utils import ImageReader
+from reportlab.platypus import (
+    Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
+)
+
+
+ROOT = Path(__file__).resolve().parents[1]
+METRICS = ROOT / "results" / "metrics"
+FIGURES = ROOT / "results" / "figures"
+REPORTS = ROOT / "reports"
+INK = colors.HexColor("#17242F")
+BLUE = colors.HexColor("#164F68")
+MUTED = colors.HexColor("#536372")
+
+styles = getSampleStyleSheet()
+styles.add(ParagraphStyle(name="ReportTitle", fontName="Helvetica-Bold", fontSize=30,
+                          leading=34, textColor=INK, spaceAfter=14))
+styles.add(ParagraphStyle(name="ReportHeading", fontName="Helvetica-Bold", fontSize=22,
+                          leading=26, textColor=INK, spaceAfter=13))
+styles.add(ParagraphStyle(name="ReportBody", fontName="Helvetica", fontSize=10.5,
+                          leading=15, textColor=INK, spaceAfter=9))
+styles.add(ParagraphStyle(name="ReportCaption", parent=styles["ReportBody"], fontSize=8.5,
+                          leading=11.5, textColor=MUTED, alignment=TA_CENTER, spaceBefore=5))
+styles.add(ParagraphStyle(name="ReportMeta", fontName="Helvetica-Bold", fontSize=9,
+                          leading=14, textColor=BLUE, spaceAfter=10))
+
+
+def read_json(name):
+    return json.loads((METRICS / name).read_text(encoding="utf-8"))
+
+
+def table(rows, widths):
+    styled = Table(rows, colWidths=widths, hAlign="LEFT")
+    styled.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), BLUE),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.HexColor("#EDF4F7"), colors.white]),
+        ("TEXTCOLOR", (0, 1), (-1, -1), INK),
+        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ]))
+    return styled
+
+
+def page_footer(canvas, doc):
+    canvas.saveState()
+    canvas.setFillColor(MUTED)
+    canvas.setFont("Helvetica", 8)
+    canvas.drawString(51, 34, "Wireless Communication Networks and Systems  /  Week 10")
+    canvas.drawRightString(A4[0] - 51, 34, str(doc.page))
+    canvas.restoreState()
+
+
+def strongest_confusion(labels, matrix):
+    count, actual, predicted = max(
+        (count, i, j)
+        for i, row in enumerate(matrix)
+        for j, count in enumerate(row)
+        if i != j
+    )
+    return labels[actual], labels[predicted], count
+
+
+def build_report():
+    provenance = read_json("dataset_provenance.json")
+    baseline_path = METRICS / "baseline_metrics.json"
+    metrics = read_json(baseline_path.name) if baseline_path.is_file() else None
+    recorded_snr = (-10, 0, 10, 18)
+    story = []
+
+    def add(text, style="ReportBody"):
+        story.append(Paragraph(text, styles[style]))
+
+    def page(title):
+        story.append(PageBreak())
+        add(title, "ReportHeading")
+
+    def figure(filename, height, caption):
+        path = FIGURES / filename
+        width_px, height_px = ImageReader(str(path)).getSize()
+        scale = min(490 / width_px, height / height_px)
+        story.append(Image(str(path), width_px * scale, height_px * scale))
+        add(caption, "ReportCaption")
+
+    add("INTERMEDIATE ASSESSMENT  /  WEEK 10", "ReportMeta")
+    add("Automatic Modulation Classification on RadioML", "ReportTitle")
+    add("Wireless Communication Networks and Systems | Academic year 2026–2027")
+    add("We study how the signal-to-noise ratio affects automatic modulation classification. "
+        "The system uses short, complex baseband I/Q frames from RadioML RML2016.10a and "
+        "assigns each frame to one of 11 modulation classes. The Week 10 experiment covers "
+        "signal inspection, reproducible dataset preparation, and the reference VT-CNN2 baseline.")
+    if metrics:
+        add(f"The saved baseline reaches <b>{metrics['accuracy']:.2%} test accuracy</b> and "
+            f"<b>{metrics['macro_f1']:.3f} macro-F1</b> across {metrics['test_examples']:,} held-out frames. "
+            f"Validation loss selected epoch {metrics['best_validation_epoch']} of "
+            f"{metrics['epochs_completed']} completed epochs.")
+    else:
+        add("The dataset structure, visualizations and split have been verified. Test metrics "
+            "will be available after the saved VT-CNN2 checkpoint is evaluated.")
+    story.append(table([
+        ("Dataset characteristic", "Verified value"),
+        ("Frames", "220,000"),
+        ("Modulation classes", "11"),
+        ("SNR levels", "20 levels from -20 to +18 dB in 2 dB steps"),
+        ("Frames per class and SNR", "1,000"),
+        ("Frame shape and dtype", "(2, 128), float32"),
+        ("Extracted pickle", f"{provenance['pickle_file']} ({provenance['pickle_bytes']:,} bytes)"),
+    ], [174, 316]))
+    story.append(Spacer(1, 13))
+    add("<b>Classes</b> " + ", ".join(provenance["labels"]) + ".")
+    archive_hash = provenance.get("adjacent_archive_sha256")
+    archive_bytes = provenance.get("adjacent_archive_bytes")
+    if archive_hash:
+        add(f"<b>Local archive</b> RML2016.10a.tar.bz2, {archive_bytes:,} bytes.<br/>"
+            f"<b>SHA-256</b> {archive_hash}", "ReportBody")
+    add(f"<b>Training input SHA-256</b> {provenance['input_sha256']}")
+    add("DeepSig describes RadioML 2016.10a as a synthetic GNU Radio dataset [1]. The verified "
+        "local input and its measured checksum are also recorded in <i>dataset_provenance.json</i>.")
+
+    page("I and Q in the Time Domain")
+    add("The in-phase component I and quadrature component Q represent a complex signal x[n] = I[n] + jQ[n]. "
+        "Together they preserve amplitude and phase. The horizontal axis is sample index because a sample "
+        "rate is unnecessary for this comparison.")
+    figure("QPSK_time_domain_comparable.png", 402,
+           "Figure 1. QPSK at four SNR values. Each row shows I, Q, and their overlay for one 128-sample frame.")
+    add("The −10 dB frame shows strong fluctuations caused by noise. At higher SNR, changes in I and Q "
+        "are easier to follow. The frames are separate examples, so the comparison illustrates changes in "
+        "typical appearance across SNR rather than tracking the same transmitted pattern.")
+    add("The notebook includes equivalent plots for BPSK, QPSK, 8PSK, QAM16, AM-DSB, and GFSK. "
+        "A single short trace can reveal structure and amplitude changes while remaining ambiguous between classes.")
+
+    page("Constellation Patterns Across SNR")
+    add("Each scatter plot places Q on the vertical axis and I on the horizontal axis. We use 100 frames "
+        "and 12,800 raw samples per condition. All four panels for a modulation share the same axis scale.")
+    figure("six_modulations_constellation.png", 514,
+           "Figure 2. Raw I/Q samples for six modulation classes at −10, 0, +10, and +18 dB.")
+    add("Noise spreads the points in the I/Q plane and obscures modulation structure at low SNR. As SNR "
+        "rises, amplitude and phase patterns become easier to see. These samples include transitions between "
+        "symbols, so ideal symbol locations are only a guide when interpreting the plots.")
+
+    page("FFT Magnitude and Spectral Shape")
+    add("For each 128-sample frame, we apply a Hann window, compute a 128-point FFT and center the "
+        "spectrum. We divide the magnitude by the window sum, average 100 magnitudes per condition, "
+        "and express each curve in decibels relative to its own peak.")
+    figure("six_modulations_fft.png", 505,
+           "Figure 3. Mean FFT magnitude in dB relative to each panel peak. Frequency is in cycles per sample.")
+    add("Noise flattens many low-SNR spectra. At higher SNR the occupied band is easier to distinguish, "
+        "but BPSK and QPSK can still have similar spectral envelopes. A magnitude spectrum discards phase, "
+        "so it cannot fully describe the differences between these modulation schemes.")
+
+    page("Preprocessing and Reference Architecture")
+    add("We sort the class names and assign IDs from 0 to 10. We stratify the data by the joint class/SNR "
+        "label using seed 42. The saved split indices cover each frame exactly once.")
+    story.append(table([
+        ("Split", "Frames", "Per class and SNR", "Use"),
+        ("Training   70%", "154,000", "700", "Fit model and I/Q normalization"),
+        ("Validation   15%", "33,000", "150", "Select weights by validation loss"),
+        ("Test   15%", "33,000", "150", "Evaluate saved checkpoint"),
+    ], [101, 75, 108, 206]))
+    story.append(Spacer(1, 11))
+    add("We calculate separate means and standard deviations for I and Q from the training split and "
+        "apply those values to all three splits. Each normalized frame is reshaped to (2, 128, 1). "
+        "SNR is retained with the labels for analysis and is excluded from the network input.")
+    story.append(table([
+        ("Stage", "Configuration", "Output"),
+        ("Input", "Normalized I/Q frame", "2 × 128 × 1"),
+        ("Conv2D 1", "Pad (0, 2), 256 filters (1 × 3), ReLU, dropout 0.6", "2 × 130 × 256"),
+        ("Conv2D 2", "Pad (0, 2), 80 filters (2 × 3), ReLU, dropout 0.6", "1 × 132 × 80"),
+        ("Flatten", "No pooling before flattening", "10,560"),
+        ("Dense", "256 units, He normal, ReLU, dropout 0.6", "256"),
+        ("Classifier", "11 classes, softmax", "11"),
+    ], [92, 291, 107]))
+    story.append(Spacer(1, 11))
+    add("The model follows Table 1 of the written brief [2]. Both convolutions use Glorot uniform "
+        "initialization. Training uses Adam at 0.001 and sparse categorical cross-entropy. "
+        "The reference batch size is 1,024. Early stopping monitors validation loss with patience 10. "
+        "The checkpoint stores the best validation-loss weights.")
+
+    page("Held Out Test Results and Cost")
+    if metrics:
+        with (METRICS / "accuracy_vs_snr.csv").open(encoding="utf-8", newline="") as stream:
+            by_snr = {int(row["snr_db"]): float(row["accuracy"]) for row in csv.DictReader(stream)}
+        story.append(table([
+            ("Accuracy", "Macro precision", "Macro recall", "Macro F1"),
+            (f"{metrics['accuracy']:.2%}", f"{metrics['macro_precision']:.3f}",
+             f"{metrics['macro_recall']:.3f}", f"{metrics['macro_f1']:.3f}"),
+        ], [122, 123, 122, 123]))
+        figure("baseline_accuracy_vs_snr.png", 302,
+               "Figure 4. Accuracy on 1,650 held-out frames at each of the 20 SNR levels.")
+        add("Selected SNR results were " + ", ".join(
+            f"{snr:+d} dB ({by_snr[snr]:.1%})" for snr in recorded_snr
+        ) + ". Equal class and SNR counts give each stratum the same weight in the overall score.")
+        if by_snr[0] - by_snr[-10] > 0.20 and abs(by_snr[18] - by_snr[0]) < 0.05:
+            add("Most of the accuracy increase between −10 and +18 dB occurs by 0 dB. "
+                "The scores at 0, +10, and +18 dB cluster within a few percentage points. "
+                "Figure 5 shows an error that persists across those cleaner conditions.")
+        with (METRICS / "training_history.csv").open(encoding="utf-8", newline="") as stream:
+            history = list(csv.DictReader(stream))
+        add(f"Validation loss moved from {float(history[0]['val_loss']):.3f} in epoch 1 to "
+            f"{metrics['best_validation_loss']:.3f} at the selected checkpoint. "
+            "The learning curve and per-epoch metrics are saved with the experiment.")
+        add(f"The model has {metrics['parameters']:,} parameters. Training ran for {metrics['epochs_completed']} "
+            f"epochs in {metrics['training_seconds'] / 60:.1f} minutes on {metrics['device']} using batch size "
+            f"{metrics['batch_size']:,}. Predicting all {metrics['test_examples']:,} frames took "
+            f"{metrics['test_prediction_seconds']:.1f} seconds, including batched prediction overhead. "
+            f"These timings describe this TensorFlow {metrics['tensorflow']} run and depend on the hardware.")
+        if metrics["epochs_completed"] < 11:
+            add("The run ended before the ten-epoch early stopping patience could be exhausted. "
+                "Its results establish preliminary performance for the recorded training budget.")
+    else:
+        add("Test accuracy, macro precision, macro recall, macro-F1, timing and the 20-point SNR curve "
+            "are generated by the baseline script after evaluating the saved weights. The implementation "
+            "contains 2,830,427 trainable parameters.")
+
+    page("Confusion Patterns and Limitations")
+    if metrics:
+        figure("baseline_confusion_matrices.png", 385,
+               "Figure 5. Rows are true classes, columns are predictions, and each row covers 150 test frames.")
+        confusion_data = read_json("confusion_matrices.json")
+        rows = [("SNR", "True class", "Predicted class", "Count")]
+        confusion_pairs = {}
+        for snr in (-10, 18):
+            actual, predicted, count = strongest_confusion(
+                confusion_data["class_order"], confusion_data["counts_by_snr_db"][str(snr)]
+            )
+            rows.append((f"{snr:+d} dB", actual, predicted, f"{count} of 150"))
+            confusion_pairs[snr] = (actual, predicted, count)
+        story.append(table(rows, [82, 134, 155, 119]))
+        story.append(Spacer(1, 9))
+        low_actual, low_predicted, low_count = confusion_pairs[-10]
+        high_actual, high_predicted, high_count = confusion_pairs[18]
+        add(f"At −10 dB, the model predicts {low_predicted} for {low_count} of the 150 {low_actual} frames. "
+            f"At +18 dB, the largest error is {high_actual} predicted as {high_predicted} "
+            f"({high_count} of 150). "
+            "Noise masks multiple class cues at low SNR. Errors that persist at high SNR point to class "
+            "ambiguity or model limits worth investigating.")
+        if {high_actual, high_predicted} == {"QAM16", "QAM64"}:
+            add("The QAM pair uses amplitude and phase in both classes. A 128-sample frame may "
+                "contain too few clean symbol observations to reveal the difference in constellation density.")
+        if {high_actual, high_predicted} == {"AM-DSB", "WBFM"}:
+            add("Both classes are analog signals driven by message content. A short frame with "
+                "little message variation may expose few of the modulation-specific features.")
+    else:
+        add("The held-out SNR matrices will show which class pairs are confused most often at "
+            "−10, 0, +10 and +18 dB. Noise masks phase and amplitude structure in the observed "
+            "low-SNR frames, while similar spectra remain possible at high SNR.")
+    add("RadioML uses synthetic signals and short 128-sample frames. The findings describe held-out "
+        "examples from the same benchmark. Over-the-air hardware, carrier offsets and channel changes "
+        "can alter the received I/Q distribution. An external capture would be needed to measure transfer.")
+    add('[1] DeepSig, <i>RadioML 2016.10A</i>. <link href="https://www.deepsig.ai/datasets/" color="#164F68">DeepSig datasets</link>.<br/>'
+        '[2] AMC Semester Project brief, Sections 4.1–4.4 and Table 1.<br/>'
+        '[3] T. J. O’Shea et al., <i>Convolutional Radio Modulation Recognition Networks</i>, EANN, 2016.',
+        "ReportCaption")
+
+    filename = "week10_progress_report.pdf" if metrics else "week10_progress_report_draft.pdf"
+    doc = SimpleDocTemplate(str(REPORTS / filename), pagesize=A4, rightMargin=51,
+                            leftMargin=51, topMargin=44, bottomMargin=52,
+                            title="Automatic Modulation Classification on RadioML")
+    doc.build(story, onFirstPage=page_footer, onLaterPages=page_footer)
+
+    score = (
+        f"The saved checkpoint achieved {metrics['accuracy']:.1%} accuracy and "
+        f"{metrics['macro_f1']:.3f} macro-F1 on the full test split. "
+        f"Accuracy was {by_snr[-10]:.1%} at −10 dB and {by_snr[18]:.1%} at +18 dB. "
+        f"At +18 dB, the largest error was {high_actual} predicted as {high_predicted}, which occurred "
+        f"in {high_count} out of 150 cases for that true class."
+        if metrics else "Present the measured scores and SNR curve once the held-out evaluation completes."
+    )
+    notes = f"""# Week 10 five-minute presentation
+
+## 0:00–0:40 | Question and dataset
+
+We ask how reliably a CNN can identify modulation from 128 complex I/Q samples and how accuracy changes with SNR. The receiver observes a short signal frame and must infer which modulation was used. RadioML RML2016.10a provides 220,000 frames across 11 classes and 20 SNR levels, from −20 to +18 dB. Every class and SNR combination contains 1,000 frames. That balance makes it possible to compare noise conditions without a change in class proportions.
+
+## 0:40–1:35 | Signal evidence
+
+Start with the QPSK time traces. I and Q are two coordinates for the same complex sample. Their relative changes carry amplitude and phase information. At −10 dB, noise weakens the visible pattern. With higher SNR, the signal's structure becomes easier to see. Move to one row of the constellation figure and point out that raw points include transitions between symbols. Then compare the BPSK and QPSK FFT magnitudes. Their envelopes can look similar because the magnitude spectrum discards phase. Each panel is normalized to its own peak so the comparison is about shape.
+
+## 1:35–2:30 | Leakage control
+
+We stratify on the class and the SNR together. Each group gives 700 training, 150 validation and 150 test frames. We verify that the indices do not overlap and save them with seed 42 so the same frames can be found again. We fit separate I and Q means and standard deviations using only training data. Applying those fixed values to validation and test makes the inputs comparable. Validation loss selects the checkpoint, and the test split measures its performance. Each test prediction is made from I/Q alone and grouped by SNR afterward.
+
+## 2:30–3:15 | Reference model
+
+VT-CNN2 uses two padded convolution layers, a 256-unit dense layer and an 11-class softmax. It has 2,830,427 parameters. The first convolution reads nearby time samples and the second combines the I and Q rows. Keeping the temporal resolution helps preserve short I/Q patterns. Dropout regularizes the model. We used the architecture in Table 1 and saved the weights from the epoch with the lowest validation loss.
+
+## 3:15–4:30 | Baseline results
+
+{score}
+
+Point to the accuracy-versus-SNR curve. Each point comes from 1,650 held-out frames. Compare the −10 and +18 dB confusion matrices and show what changes along the diagonal. The diagonal gives the fraction correctly classified within each true class. The off-diagonal entries show which classes the model substitutes for one another. Use the high-SNR error as an example of why cleaner observations can still be hard to distinguish.
+
+## 4:30–5:00 | Limitations
+
+These results measure performance on the synthetic RadioML benchmark. Short frames and overlapping class features limit recognition. Real receivers can introduce channel effects and hardware differences that change the I/Q distribution. We would need a separate over-the-air dataset to find out how well the same model transfers.
+
+## Technical Q&A
+
+- **Why split by class and SNR?** It gives each split the same distribution of signal classes and noise conditions.
+- **How did you prevent leakage?** We verified disjoint indices, fit scaling on training only, and selected the checkpoint using validation loss.
+- **Why does the model receive no SNR value?** The classifier works from I/Q alone. We group predictions by the recorded SNR afterward to measure performance.
+- **Why can FFT plots be similar?** Magnitude plots show where the energy lies in frequency and discard phase, which can distinguish modulations with similar bandwidth.
+"""
+    (REPORTS / "week10_talk_notes.md").write_text(notes, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    build_report()

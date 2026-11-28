@@ -2,6 +2,9 @@
 # RadioML dataset - keep files local, not in Git
 /dataset/*
 !/dataset/.gitkeep
+/RML2016.10a.tar.bz2
+/RML2016.10a_dict*.pkl
+/results/metrics/baseline_run.log
 
 # Python generated files
 __pycache__/
