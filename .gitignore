@@ -12,3 +12,6 @@ __pycache__/
 
 # Jupyter temporary files
 .ipynb_checkpoints/
+
+# Generated preprocessed datasets - keep outside Git
+/results/preprocessed/*.npz
