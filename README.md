@@ -28,7 +28,7 @@ Total trainable parameters: 1,395,291.
 
 1. Open a terminal in this directory. Use Python 3.11 for a new environment and install the dependencies with `python -m pip install -r requirements.txt`. Select that environment as the notebook kernel. The baseline also runs from the terminal without Jupyter.
 2. Put the trusted RadioML archive or pickle in `dataset/` or alongside the notebook. The loader recognizes `RML2016.10a.tar.bz2`, `RML2016.10a_dict.pkl`, and `RML2016.10a_dict_optimized.pkl`. To reproduce a run from a specific copy, pass its path explicitly. The dataset is excluded from version control.
-3. Run `01_Dataset_Exploration_Annotated (2).ipynb` from top to bottom for exploration and figures. Then run `02_VT-CNN2_Training.ipynb` from top to bottom for preprocessing, splitting, training, and results. Step 4 is the terminal alternative for training.
+3. Run `01_Dataset_Exploration_Annotate.ipynb` from top to bottom for exploration and figures. Then run `02_VT-CNN2_Training.ipynb` from top to bottom for preprocessing, splitting, training, and results. Step 4 is the terminal alternative for training.
 4. Train from the terminal:
 
    ```powershell
