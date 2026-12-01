@@ -15,3 +15,8 @@ __pycache__/
 
 # Generated preprocessed datasets - keep outside Git
 /results/preprocessed/*.npz
+
+*.weights.h5
+*.keras
+*.pkl
+*.npz

@@ -1,0 +1,23 @@
+{
+  "accuracy": 0.5368787878787878,
+  "batch_size": 1024,
+  "best_validation_epoch": 42,
+  "best_validation_loss": 1.2128841876983643,
+  "dataset_sha256": "b29ccc25b00d0718cd3b70ffa9158662ec83f6d9b63ffd845c7bcbe3b3096e8c",
+  "device": "CPU",
+  "epoch_limit": 50,
+  "epochs_completed": 50,
+  "macro_f1": 0.5499604733341008,
+  "macro_precision": 0.6757099212841458,
+  "macro_recall": 0.5368787878787878,
+  "parameters": 1395291,
+  "seed": 42,
+  "tensorflow": "2.22.0",
+  "test_examples": 33000,
+  "test_prediction_seconds": 3.468729300002451,
+  "training_examples": 154000,
+  "training_seconds": 6862.077096199995,
+  "validation_accuracy": 0.5375151515151515,
+  "validation_examples": 33000,
+  "validation_macro_f1": 0.5507538293766084
+}

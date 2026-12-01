@@ -26,13 +26,37 @@ Total trainable parameters: 1,395,291.
 
 ## Run locally
 
-1. Open a terminal in this directory. Use Python 3.11 for a new environment and install the dependencies with `python -m pip install -r requirements.txt`. Select that environment as the notebook kernel. The baseline also runs from the terminal without Jupyter.
-2. Put the trusted RadioML archive or pickle in `dataset/` or alongside the notebook. The loader recognizes `RML2016.10a.tar.bz2`, `RML2016.10a_dict.pkl`, and `RML2016.10a_dict_optimized.pkl`. To reproduce a run from a specific copy, pass its path explicitly. The dataset is excluded from version control.
-3. Run [Notebook 01](01_Dataset_Exploration_Annotated.ipynb) for dataset exploration and figures. It loads and verifies the dataset directly.
-4. Run [Notebook 02](02_VT-CNN2_Training.ipynb) for preprocessing, training, and evaluation. Set `DATASET_PATH`, `EPOCHS`, `BATCH_SIZE`, and `OUTPUT_DIR` in its settings cell. The defaults are 50 epochs, batches of 1,024, and early stopping after 10 epochs without validation-loss improvement. Use a separate output directory to preserve previous results.
-5. Open `results/models/` for the best weights and architecture summary, `results/metrics/` for metrics and preprocessing artifacts, and `results/figures/` for plots.
+From the project root, create a virtual environment with Python 3.11. The recorded VT-CNN2 run used Python 3.12.3 and TensorFlow 2.22.0 on a GPU.
 
-To regenerate the Week 10 report and speaking notes after a run, install ReportLab with `python -m pip install reportlab` and run `python reports/build_week10_report.py`.
+On Windows with PowerShell, run:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m jupyterlab
+```
+
+The requirements file installs NumPy, pandas, Matplotlib, scikit-learn, TensorFlow, and JupyterLab. Select the Python kernel from that environment when opening either notebook.
+
+### Dataset and full notebook runs
+
+1. Place a trusted copy of RadioML RML2016.10a in `dataset/` or in the project root. Both notebooks recognize `RML2016.10a.tar.bz2`, `RML2016.10a_dict.pkl`, and `RML2016.10a_dict_optimized.pkl`. The dataset is excluded from version control. If you supply the archive, the loader extracts the pickle beside it.
+2. Open [Notebook 01](01_Dataset_Exploration_Annotated.ipynb) and run all cells from a fresh kernel to verify the dataset and regenerate the summary tables and signal plots. This replaces the corresponding saved exploration files.
+3. Open [Notebook 02](02_VT-CNN2_Training.ipynb) and run all cells from a fresh kernel to preprocess the data, train VT-CNN2, and evaluate it. It loads the dataset independently. Set `DATASET_PATH` in Section 2 to use a specific copy. Each normalization run defaults to a limit of 100 epochs, batches of 1,024, and early stopping after 10 epochs without validation-loss improvement. Set `OUTPUT_DIR` to a new folder to preserve the previous checkpoint, metrics, and plots.
+
+### Saved outputs
+
+Open the saved tables and plots directly to review either notebook's results without loading the dataset. To display the saved VT-CNN2 results interactively, set `OUTPUT_DIR` in Section 2 of Notebook 02 to the saved run, then run Sections 1, 2, and 8 in order.
+
+| Output | Location |
+| --- | --- |
+| Dataset summary and class/SNR counts | [Summary CSV](results/metrics/dataset_summary.csv) and [distribution CSV](results/metrics/modulation_snr_distribution.csv) |
+| Signal visualizations | [Figures folder](results/figures/) with time traces, constellations, and FFT plots |
+| VT-CNN2 weights and architecture | [Best checkpoint](results/models/vt_cnn2.weights.h5) and [architecture summary](results/models/vt_cnn2_summary.txt) |
+| VT-CNN2 scores and preprocessing artifacts | [Baseline metrics](results/metrics/baseline_metrics.json) and [metrics folder](results/metrics/) |
+| VT-CNN2 evaluation plots | [Training curves](results/figures/baseline_training_curves.png), [accuracy versus SNR](results/figures/baseline_accuracy_vs_snr.png), and [confusion matrices](results/figures/baseline_confusion_matrices.png) |
+
+To regenerate the Week 10 report and speaking notes after a run, install ReportLab with `python -m pip install reportlab` and run `python reports/build_week10_report.py` in the same Python environment.
 
 ## Reproducing the split and evaluation
 
