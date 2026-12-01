@@ -14,11 +14,11 @@ We stratify on the class and the SNR together. Each group gives 700 training, 15
 
 ## 2:30–3:15 | Reference model
 
-VT-CNN2 uses two padded convolution layers, a 256-unit dense layer and an 11-class softmax. It has 2,830,427 parameters. The first convolution reads nearby time samples and the second combines the I and Q rows. Keeping the temporal resolution helps preserve short I/Q patterns. Dropout regularizes the model. We used the architecture in Table 1 and saved the weights from the epoch with the lowest validation loss.
+VT-CNN2 uses two unpadded convolutions, a 128-unit dense layer and an 11-class softmax. It has 1,395,291 trainable parameters. The first convolution reads nearby time samples and the second combines the I and Q rows. Dropout at rate 0.5 regularizes the model. We used the architecture in Table 1 and saved the weights from the epoch with the lowest validation loss.
 
 ## 3:15–4:30 | Baseline results
 
-The saved checkpoint achieved 52.1% accuracy and 0.511 macro-F1 on the full test split. Accuracy was 16.4% at −10 dB and 77.0% at +18 dB. At +18 dB, the largest error was QAM16 predicted as QAM64, which occurred in 130 out of 150 cases for that true class.
+The saved checkpoint achieved 53.15% accuracy and 54.28% macro-F1 on the full test split. Accuracy was 18.12% at −10 dB and 78.61% at +18 dB. At +18 dB, the largest error was QAM16 predicted as QAM64, which occurred in 103 out of 150 cases for that true class.
 
 Point to the accuracy-versus-SNR curve. Each point comes from 1,650 held-out frames. Compare the −10 and +18 dB confusion matrices and show what changes along the diagonal. The diagonal gives the fraction correctly classified within each true class. The off-diagonal entries show which classes the model substitutes for one another. Use the high-SNR error as an example of why cleaner observations can still be hard to distinguish.
 

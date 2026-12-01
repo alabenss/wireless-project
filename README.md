@@ -4,7 +4,7 @@ Week 10 uses RadioML RML2016.10a for data exploration, signal visualization, and
 
 ## VT-CNN2 baseline architecture
 
-`build_model()` in `baseline.py` follows Table 1 of the project brief. The input is the 2 × 128 I/Q frame, with a channel dimension added for Conv2D: `(2, 128, 1)`.
+`build_model()` in [Notebook 02](02_VT-CNN2_Training.ipynb) follows Table 1 of the project brief. The input is the 2 × 128 I/Q frame, with a channel dimension added for Conv2D: `(2, 128, 1)`.
 
 | Layer | Details | Activation / regularization | Output shape | Parameters |
 | --- | --- | --- | --- | ---: |
@@ -26,24 +26,41 @@ Total trainable parameters: 1,395,291.
 
 ## Run locally
 
-1. Open a terminal in this directory. Use Python 3.11 for a new environment and install the dependencies with `python -m pip install -r requirements.txt`. Select that environment as the notebook kernel. The baseline also runs from the terminal without Jupyter.
-2. Put the trusted RadioML archive or pickle in `dataset/` or alongside the notebook. The loader recognizes `RML2016.10a.tar.bz2`, `RML2016.10a_dict.pkl`, and `RML2016.10a_dict_optimized.pkl`. To reproduce a run from a specific copy, pass its path explicitly. The dataset is excluded from version control.
-3. Run `01_Dataset_Exploration_Annotated (2).ipynb` from top to bottom for exploration and figures. Then run `02_VT-CNN2_Training.ipynb` from top to bottom for preprocessing, splitting, training, and results. Step 4 is the terminal alternative for training.
-4. Train from the terminal:
+From the project root, create a virtual environment with Python 3.11. The recorded VT-CNN2 run used Python 3.12.3 and TensorFlow 2.22.0 on a GPU.
 
-   ```powershell
-   python baseline.py --dataset dataset/RML2016.10a_dict.pkl
-   ```
+On Windows with PowerShell, run:
 
-   The default limit is 50 epochs with early stopping after 10 epochs without validation-loss improvement. Use `--epochs` to set a shorter run, and use `--output-dir` to keep multiple experiments separate. The default batch size is 1,024, which is our own choice. CPU-only training can take substantially longer than GPU training.
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m jupyterlab
+```
 
-5. Open `results/models/` for the best validation-loss weights and architecture summary, `results/metrics/` for provenance, split artifacts, training history, and evaluation tables, and `results/figures/` for the signal plots and baseline results.
+The requirements file installs NumPy, pandas, Matplotlib, scikit-learn, TensorFlow, and JupyterLab. Select the Python kernel from that environment when opening either notebook.
 
-To regenerate the Week 10 report and speaking notes after a run, install ReportLab with `python -m pip install reportlab` and run `python reports/build_week10_report.py`.
+### Dataset and full notebook runs
+
+1. Place a trusted copy of RadioML RML2016.10a in `dataset/` or in the project root. Both notebooks recognize `RML2016.10a.tar.bz2`, `RML2016.10a_dict.pkl`, and `RML2016.10a_dict_optimized.pkl`. The dataset is excluded from version control. If you supply the archive, the loader extracts the pickle beside it.
+2. Open [Notebook 01](01_Dataset_Exploration_Annotated.ipynb) and run all cells from a fresh kernel to verify the dataset and regenerate the summary tables and signal plots. This replaces the corresponding saved exploration files.
+3. Open [Notebook 02](02_VT-CNN2_Training.ipynb) and run all cells from a fresh kernel to preprocess the data, train VT-CNN2, and evaluate it. It loads the dataset independently. Set `DATASET_PATH` in Section 2 to use a specific copy. Each normalization run defaults to a limit of 100 epochs, batches of 1,024, and early stopping after 10 epochs without validation-loss improvement. Set `OUTPUT_DIR` to a new folder to preserve the previous checkpoint, metrics, and plots.
+
+### Saved outputs
+
+Open the saved tables and plots directly to review either notebook's results without loading the dataset. To display the saved VT-CNN2 results interactively, set `OUTPUT_DIR` in Section 2 of Notebook 02 to the saved run, then run Sections 1, 2, and 8 in order.
+
+| Output | Location |
+| --- | --- |
+| Dataset summary and class/SNR counts | [Summary CSV](results/metrics/dataset_summary.csv) and [distribution CSV](results/metrics/modulation_snr_distribution.csv) |
+| Signal visualizations | [Figures folder](results/figures/) with time traces, constellations, and FFT plots |
+| VT-CNN2 weights and architecture | [Best checkpoint](results/models/vt_cnn2.weights.h5) and [architecture summary](results/models/vt_cnn2_summary.txt) |
+| VT-CNN2 scores and preprocessing artifacts | [Baseline metrics](results/metrics/baseline_metrics.json) and [metrics folder](results/metrics/) |
+| VT-CNN2 evaluation plots | [Training curves](results/figures/baseline_training_curves.png), [accuracy versus SNR](results/figures/baseline_accuracy_vs_snr.png), and [confusion matrices](results/figures/baseline_confusion_matrices.png) |
+
+To regenerate the Week 10 report and speaking notes after a run, install ReportLab with `python -m pip install reportlab` and run `python reports/build_week10_report.py` in the same Python environment.
 
 ## Reproducing the split and evaluation
 
-Both entry points use `radioml.py`. The dataset is ordered by modulation and SNR before a 70/15/15 stratified split with seed 42. The split has no overlapping indices. I/Q means and standard deviations are fit on training frames and reused for validation and test frames. Validation loss selects the checkpoint. Test predictions are generated from the saved checkpoint at the end of training.
+Notebook 02 defines and runs the preprocessing pipeline. The dataset is ordered by modulation and SNR before a 70/15/15 stratified split with seed 42. The split has no overlapping indices. I/Q means and standard deviations are fit on training frames and reused for validation and test frames. Validation loss selects the checkpoint. Test predictions are generated from the saved checkpoint at the end of training.
 
 The local archive is 228,491,318 bytes and has SHA-256 `7a1603dd61e557f45b6e113dc0c59be02a14509b77856c31bbb324a993f7974c`. It contains the 640,919,653-byte `RML2016.10a_dict.pkl`. The older expected MD5 referred to the [optimized distribution on Zenodo](https://zenodo.org/records/18397070). The provenance JSON records which local file was used and its measured hash.
 

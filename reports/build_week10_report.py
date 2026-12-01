@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 METRICS = ROOT / "results" / "metrics"
 FIGURES = ROOT / "results" / "figures"
 REPORTS = ROOT / "reports"
+BASELINE_PARAMETERS = 1_395_291
 INK = colors.HexColor("#17242F")
 BLUE = colors.HexColor("#164F68")
 MUTED = colors.HexColor("#536372")
@@ -79,6 +80,14 @@ def build_report():
     provenance = read_json("dataset_provenance.json")
     baseline_path = METRICS / "baseline_metrics.json"
     metrics = read_json(baseline_path.name) if baseline_path.is_file() else None
+    comparison_path = METRICS / "normalization_validation_comparison.csv"
+    l2_metrics = None
+    if metrics and comparison_path.is_file():
+        with comparison_path.open(encoding="utf-8", newline="") as stream:
+            l2_metrics = next(
+                (row for row in csv.DictReader(stream) if row["normalization"] == "Per-frame L2"),
+                None,
+            )
     recorded_snr = (-10, 0, 10, 18)
     story = []
 
@@ -137,7 +146,7 @@ def build_report():
         "rate is unnecessary for this comparison.")
     figure("QPSK_time_domain_comparable.png", 402,
            "Figure 1. QPSK at four SNR values. Each row shows I, Q, and their overlay for one 128-sample frame.")
-    add("The −10 dB frame shows strong fluctuations caused by noise. At higher SNR, changes in I and Q "
+    add("The -10 dB frame shows strong fluctuations caused by noise. At higher SNR, changes in I and Q "
         "are easier to follow. The frames are separate examples, so the comparison illustrates changes in "
         "typical appearance across SNR rather than tracking the same transmitted pattern.")
     add("The notebook includes equivalent plots for BPSK, QPSK, 8PSK, QAM16, AM-DSB, and GFSK. "
@@ -147,7 +156,7 @@ def build_report():
     add("Each scatter plot places Q on the vertical axis and I on the horizontal axis. We use 100 frames "
         "and 12,800 raw samples per condition. All four panels for a modulation share the same axis scale.")
     figure("six_modulations_constellation.png", 514,
-           "Figure 2. Raw I/Q samples for six modulation classes at −10, 0, +10, and +18 dB.")
+           "Figure 2. Raw I/Q samples for six modulation classes at -10, 0, +10, and +18 dB.")
     add("Noise spreads the points in the I/Q plane and obscures modulation structure at low SNR. As SNR "
         "rises, amplitude and phase patterns become easier to see. These samples include transitions between "
         "symbols, so ideal symbol locations are only a guide when interpreting the plots.")
@@ -172,23 +181,25 @@ def build_report():
         ("Test   15%", "33,000", "150", "Evaluate saved checkpoint"),
     ], [101, 75, 108, 206]))
     story.append(Spacer(1, 11))
-    add("We calculate separate means and standard deviations for I and Q from the training split and "
-        "apply those values to all three splits. Each normalized frame is reshaped to (2, 128, 1). "
-        "SNR is retained with the labels for analysis and is excluded from the network input.")
+    add("Channel-wise standardization is the fixed reference for held-out test scoring. "
+        "The choice prioritizes reaching a comparable validation loss with less training time. "
+        "We select each variant's checkpoint by minimum validation loss and compare the variants on validation.")
+    add("We fit separate I and Q means and standard deviations on the training split and apply them to all "
+        "three splits. The model receives I/Q frames of shape (2, 128, 1). SNR is retained for analysis.")
     story.append(table([
         ("Stage", "Configuration", "Output"),
         ("Input", "Normalized I/Q frame", "2 × 128 × 1"),
-        ("Conv2D 1", "Pad (0, 2), 256 filters (1 × 3), ReLU, dropout 0.6", "2 × 130 × 256"),
-        ("Conv2D 2", "Pad (0, 2), 80 filters (2 × 3), ReLU, dropout 0.6", "1 × 132 × 80"),
-        ("Flatten", "No pooling before flattening", "10,560"),
-        ("Dense", "256 units, He normal, ReLU, dropout 0.6", "256"),
+        ("Conv2D 1", "Valid, 256 filters (1 × 3), ReLU, dropout 0.5", "2 × 126 × 256"),
+        ("Conv2D 2", "Valid, 80 filters (2 × 3), ReLU, dropout 0.5", "1 × 124 × 80"),
+        ("Flatten", "Flatten convolution features", "9,920"),
+        ("Dense", "128 units, He normal, ReLU, dropout 0.5", "128"),
         ("Classifier", "11 classes, softmax", "11"),
     ], [92, 291, 107]))
     story.append(Spacer(1, 11))
-    add("The model follows Table 1 of the written brief [2]. Both convolutions use Glorot uniform "
-        "initialization. Training uses Adam at 0.001 and sparse categorical cross-entropy. "
-        "The reference batch size is 1,024. Early stopping monitors validation loss with patience 10. "
-        "The checkpoint stores the best validation-loss weights.")
+    add("We use the course's Table 1 baseline with unpadded convolutions and 128 dense units [2]. "
+        "The original RadioML example uses explicit zero-padding before both convolutions and 256 dense units [4].")
+    add("Both convolutions use Glorot uniform initialization. Training uses Adam at 0.001, sparse "
+        "categorical cross-entropy, and batches of 1,024. Early stopping monitors validation loss with patience 10.")
 
     page("Held Out Test Results and Cost")
     if metrics:
@@ -205,30 +216,44 @@ def build_report():
             f"{snr:+d} dB ({by_snr[snr]:.1%})" for snr in recorded_snr
         ) + ". Equal class and SNR counts give each stratum the same weight in the overall score.")
         if by_snr[0] - by_snr[-10] > 0.20 and abs(by_snr[18] - by_snr[0]) < 0.05:
-            add("Most of the accuracy increase between −10 and +18 dB occurs by 0 dB. "
+            add("Most of the accuracy increase between -10 and +18 dB occurs by 0 dB. "
                 "The scores at 0, +10, and +18 dB cluster within a few percentage points. "
                 "Figure 5 shows an error that persists across those cleaner conditions.")
         with (METRICS / "training_history.csv").open(encoding="utf-8", newline="") as stream:
             history = list(csv.DictReader(stream))
-        add(f"Validation loss moved from {float(history[0]['val_loss']):.3f} in epoch 1 to "
-            f"{metrics['best_validation_loss']:.3f} at the selected checkpoint. "
-            "The learning curve and per-epoch metrics are saved with the experiment.")
+        last_epoch = history[-1]
+        add(f"Validation loss reached {metrics['best_validation_loss']:.3f} at the selected checkpoint. "
+            f"Final training and validation losses were {float(last_epoch['loss']):.3f} and "
+            f"{float(last_epoch['val_loss']):.3f}. Dropout is active during training and disabled during "
+            "validation, which can account for the slightly lower validation loss [6]. "
+            "The late plateau leaves the effects of model capacity and dropout open.")
         add(f"The model has {metrics['parameters']:,} parameters. Training ran for {metrics['epochs_completed']} "
-            f"epochs in {metrics['training_seconds'] / 60:.1f} minutes on {metrics['device']} using batch size "
-            f"{metrics['batch_size']:,}. Predicting all {metrics['test_examples']:,} frames took "
-            f"{metrics['test_prediction_seconds']:.1f} seconds, including batched prediction overhead. "
-            f"These timings describe this TensorFlow {metrics['tensorflow']} run and depend on the hardware.")
+            f"epochs in {metrics['training_seconds'] / 60:.1f} minutes on {metrics['device']}. "
+            f"Batched {metrics['device']} prediction for all {metrics['test_examples']:,} frames took "
+            f"{metrics['test_prediction_seconds']:.2f} seconds at batch size {metrics['batch_size']:,}, "
+            "including Keras overhead.")
+        if l2_metrics:
+            standard_seconds = metrics["training_seconds"] / metrics["epochs_completed"]
+            l2_epochs = int(l2_metrics["epochs_completed"])
+            l2_training_seconds = float(l2_metrics["training_seconds"])
+            l2_seconds = l2_training_seconds / l2_epochs
+            f1_difference = 100 * (float(l2_metrics["validation_macro_f1"]) - metrics["validation_macro_f1"])
+            add(f"Training averaged {standard_seconds:.2f} s/epoch for standardization and "
+                f"{l2_seconds:.2f} s/epoch for L2. L2 took {l2_training_seconds / 60:.1f} minutes on "
+                f"{l2_metrics['device']}. The total-time difference mainly reflects "
+                f"{metrics['epochs_completed']} versus {l2_epochs} epochs. On this split and seed, "
+                f"L2's validation macro-F1 differed by {f1_difference:+.2f} percentage points.")
         if metrics["epochs_completed"] < 11:
             add("The run ended before the ten-epoch early stopping patience could be exhausted. "
                 "Its results establish preliminary performance for the recorded training budget.")
     else:
         add("Test accuracy, macro precision, macro recall, macro-F1, timing and the 20-point SNR curve "
-            "are generated by the baseline script after evaluating the saved weights. The implementation "
-            "contains 2,830,427 trainable parameters.")
+            "are available after the training notebook evaluates the saved weights. The reference model "
+            f"has {BASELINE_PARAMETERS:,} trainable parameters.")
 
     page("Confusion Patterns and Limitations")
     if metrics:
-        figure("baseline_confusion_matrices.png", 385,
+        figure("baseline_confusion_matrices.png", 340,
                "Figure 5. Rows are true classes, columns are predictions, and each row covers 150 test frames.")
         confusion_data = read_json("confusion_matrices.json")
         rows = [("SNR", "True class", "Predicted class", "Count")]
@@ -241,29 +266,38 @@ def build_report():
             confusion_pairs[snr] = (actual, predicted, count)
         story.append(table(rows, [82, 134, 155, 119]))
         story.append(Spacer(1, 9))
-        low_actual, low_predicted, low_count = confusion_pairs[-10]
         high_actual, high_predicted, high_count = confusion_pairs[18]
-        add(f"At −10 dB, the model predicts {low_predicted} for {low_count} of the 150 {low_actual} frames. "
-            f"At +18 dB, the largest error is {high_actual} predicted as {high_predicted} "
-            f"({high_count} of 150). "
-            "Noise masks multiple class cues at low SNR. Errors that persist at high SNR point to class "
-            "ambiguity or model limits worth investigating.")
-        if {high_actual, high_predicted} == {"QAM16", "QAM64"}:
-            add("The QAM pair uses amplitude and phase in both classes. A 128-sample frame may "
-                "contain too few clean symbol observations to reveal the difference in constellation density.")
-        if {high_actual, high_predicted} == {"AM-DSB", "WBFM"}:
-            add("Both classes are analog signals driven by message content. A short frame with "
-                "little message variation may expose few of the modulation-specific features.")
+        labels = confusion_data["class_order"]
+        low_matrix = confusion_data["counts_by_snr_db"]["-10"]
+        am_ssb_index = labels.index("AM-SSB")
+        am_ssb_predictions = sum(row[am_ssb_index] for row in low_matrix)
+        total_low = sum(map(sum, low_matrix))
+        add(f"<b>AM-SSB bias at -10 dB.</b> AM-SSB accounts for {am_ssb_predictions:,} of "
+            f"{total_low:,} predictions. The model may favor it when cues are weak. Noise-only inputs could test this hypothesis.")
+        wbfm_row = confusion_data["counts_by_snr_db"]["18"][labels.index("WBFM")]
+        wbfm_as_am = wbfm_row[labels.index("AM-DSB")]
+        add(f"<b>WBFM and AM-DSB.</b> At +18 dB, {wbfm_as_am} of {sum(wbfm_row)} WBFM frames "
+            "were predicted as AM-DSB. In speech pauses, weak amplitude or frequency changes leave "
+            "carrier-like windows [3].")
+        add("<b>QAM16 and QAM64.</b> A 128-sample frame spans about 16 symbol periods [5], "
+            "giving sparse evidence about either constellation. Pulse shaping and channel distortion can blur the patterns.")
     else:
         add("The held-out SNR matrices will show which class pairs are confused most often at "
-            "−10, 0, +10 and +18 dB. Noise masks phase and amplitude structure in the observed "
+            "-10, 0, +10 and +18 dB. Noise masks phase and amplitude structure in the observed "
             "low-SNR frames, while similar spectra remain possible at high SNR.")
-    add("RadioML uses synthetic signals and short 128-sample frames. The findings describe held-out "
-        "examples from the same benchmark. Over-the-air hardware, carrier offsets and channel changes "
-        "can alter the received I/Q distribution. An external capture would be needed to measure transfer.")
+    add("RadioML is synthetic. Hardware, carrier offsets and channel conditions can change over-the-air "
+        "I/Q, so measuring transfer requires external captures. The splits contain distinct frames. "
+        "RadioML lacks stream IDs, so frames from the same generated stream may appear in different splits.")
     add('[1] DeepSig, <i>RadioML 2016.10A</i>. <link href="https://www.deepsig.ai/datasets/" color="#164F68">DeepSig datasets</link>.<br/>'
         '[2] AMC Semester Project brief, Sections 4.1–4.4 and Table 1.<br/>'
-        '[3] T. J. O’Shea et al., <i>Convolutional Radio Modulation Recognition Networks</i>, EANN, 2016.',
+        '[3] T. J. O’Shea et al., <link href="https://arxiv.org/abs/1602.04105" color="#164F68">'
+        '<i>Convolutional Radio Modulation Recognition Networks</i></link>, EANN, 2016.<br/>'
+        '[4] <link href="https://github.com/radioML/examples/blob/master/modulation_recognition/'
+        'RML2016.10a_VTCNN2_example.ipynb" color="#164F68">Original RadioML VT-CNN2 example</link>. '
+        '[5] <link href="https://github.com/radioML/dataset/blob/master/transmitters.py" color="#164F68">'
+        'RadioML transmitter code</link>.<br/>'
+        '[6] <link href="https://keras.io/api/models/model_training_apis/" color="#164F68">'
+        'Keras training and validation behavior</link>.',
         "ReportCaption")
 
     filename = "week10_progress_report.pdf" if metrics else "week10_progress_report_draft.pdf"
@@ -273,9 +307,9 @@ def build_report():
     doc.build(story, onFirstPage=page_footer, onLaterPages=page_footer)
 
     score = (
-        f"The saved checkpoint achieved {metrics['accuracy']:.1%} accuracy and "
-        f"{metrics['macro_f1']:.3f} macro-F1 on the full test split. "
-        f"Accuracy was {by_snr[-10]:.1%} at −10 dB and {by_snr[18]:.1%} at +18 dB. "
+        f"The saved checkpoint achieved {metrics['accuracy']:.2%} accuracy and "
+        f"{metrics['macro_f1']:.2%} macro-F1 on the full test split. "
+        f"Accuracy was {by_snr[-10]:.2%} at −10 dB and {by_snr[18]:.2%} at +18 dB. "
         f"At +18 dB, the largest error was {high_actual} predicted as {high_predicted}, which occurred "
         f"in {high_count} out of 150 cases for that true class."
         if metrics else "Present the measured scores and SNR curve once the held-out evaluation completes."
@@ -296,7 +330,7 @@ We stratify on the class and the SNR together. Each group gives 700 training, 15
 
 ## 2:30–3:15 | Reference model
 
-VT-CNN2 uses two padded convolution layers, a 256-unit dense layer and an 11-class softmax. It has 2,830,427 parameters. The first convolution reads nearby time samples and the second combines the I and Q rows. Keeping the temporal resolution helps preserve short I/Q patterns. Dropout regularizes the model. We used the architecture in Table 1 and saved the weights from the epoch with the lowest validation loss.
+VT-CNN2 uses two unpadded convolutions, a 128-unit dense layer and an 11-class softmax. It has {BASELINE_PARAMETERS:,} trainable parameters. The first convolution reads nearby time samples and the second combines the I and Q rows. Dropout at rate 0.5 regularizes the model. We used the architecture in Table 1 and saved the weights from the epoch with the lowest validation loss.
 
 ## 3:15–4:30 | Baseline results
 

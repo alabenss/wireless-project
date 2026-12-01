@@ -1,6 +1,4 @@
 {
-  "adjacent_archive_bytes": 228491318,
-  "adjacent_archive_sha256": "7a1603dd61e557f45b6e113dc0c59be02a14509b77856c31bbb324a993f7974c",
   "channel_order": [
     "I",
     "Q"
@@ -11,7 +9,7 @@
     128
   ],
   "input_bytes": 640919653,
-  "input_file": "dataset\\RML2016.10a_dict.pkl",
+  "input_file": "dataset/RML2016.10a_dict.pkl",
   "input_sha256": "b29ccc25b00d0718cd3b70ffa9158662ec83f6d9b63ffd845c7bcbe3b3096e8c",
   "labels": [
     "8PSK",
@@ -56,6 +54,5 @@
     16,
     18
   ],
-  "adjacent_archive_sha256": "7a1603dd61e557f45b6e113dc0c59be02a14509b77856c31bbb324a993f7974c",
-  "adjacent_archive_bytes": 228491318
+  "source": "https://www.deepsig.ai/datasets/"
 }
