@@ -4,7 +4,7 @@ Week 10 uses RadioML RML2016.10a for data exploration, signal visualization, and
 
 ## VT-CNN2 baseline architecture
 
-`build_model()` in `baseline.py` follows Table 1 of the project brief. The input is the 2 × 128 I/Q frame, with a channel dimension added for Conv2D: `(2, 128, 1)`.
+`build_model()` in [Notebook 02](02_VT-CNN2_Training.ipynb) follows Table 1 of the project brief. The input is the 2 × 128 I/Q frame, with a channel dimension added for Conv2D: `(2, 128, 1)`.
 
 | Layer | Details | Activation / regularization | Output shape | Parameters |
 | --- | --- | --- | --- | ---: |
@@ -28,22 +28,15 @@ Total trainable parameters: 1,395,291.
 
 1. Open a terminal in this directory. Use Python 3.11 for a new environment and install the dependencies with `python -m pip install -r requirements.txt`. Select that environment as the notebook kernel. The baseline also runs from the terminal without Jupyter.
 2. Put the trusted RadioML archive or pickle in `dataset/` or alongside the notebook. The loader recognizes `RML2016.10a.tar.bz2`, `RML2016.10a_dict.pkl`, and `RML2016.10a_dict_optimized.pkl`. To reproduce a run from a specific copy, pass its path explicitly. The dataset is excluded from version control.
-3. Run `01_Dataset_Exploration_Annotate.ipynb` from top to bottom for exploration and figures. Then run `02_VT-CNN2_Training.ipynb` from top to bottom for preprocessing, splitting, training, and results. Step 4 is the terminal alternative for training.
-4. Train from the terminal:
-
-   ```powershell
-   python baseline.py --dataset dataset/RML2016.10a_dict.pkl
-   ```
-
-   The default limit is 50 epochs with early stopping after 10 epochs without validation-loss improvement. Use `--epochs` to set a shorter run, and use `--output-dir` to keep multiple experiments separate. The default batch size is 1,024, which is our own choice. CPU-only training can take substantially longer than GPU training.
-
-5. Open `results/models/` for the best validation-loss weights and architecture summary, `results/metrics/` for provenance, split artifacts, training history, and evaluation tables, and `results/figures/` for the signal plots and baseline results.
+3. Run [Notebook 01](01_Dataset_Exploration_Annotated.ipynb) for dataset exploration and figures. It loads and verifies the dataset directly.
+4. Run [Notebook 02](02_VT-CNN2_Training.ipynb) for preprocessing, training, and evaluation. Set `DATASET_PATH`, `EPOCHS`, `BATCH_SIZE`, and `OUTPUT_DIR` in its settings cell. The defaults are 50 epochs, batches of 1,024, and early stopping after 10 epochs without validation-loss improvement. Use a separate output directory to preserve previous results.
+5. Open `results/models/` for the best weights and architecture summary, `results/metrics/` for metrics and preprocessing artifacts, and `results/figures/` for plots.
 
 To regenerate the Week 10 report and speaking notes after a run, install ReportLab with `python -m pip install reportlab` and run `python reports/build_week10_report.py`.
 
 ## Reproducing the split and evaluation
 
-Both entry points use `radioml.py`. The dataset is ordered by modulation and SNR before a 70/15/15 stratified split with seed 42. The split has no overlapping indices. I/Q means and standard deviations are fit on training frames and reused for validation and test frames. Validation loss selects the checkpoint. Test predictions are generated from the saved checkpoint at the end of training.
+Notebook 02 defines and runs the preprocessing pipeline. The dataset is ordered by modulation and SNR before a 70/15/15 stratified split with seed 42. The split has no overlapping indices. I/Q means and standard deviations are fit on training frames and reused for validation and test frames. Validation loss selects the checkpoint. Test predictions are generated from the saved checkpoint at the end of training.
 
 The local archive is 228,491,318 bytes and has SHA-256 `7a1603dd61e557f45b6e113dc0c59be02a14509b77856c31bbb324a993f7974c`. It contains the 640,919,653-byte `RML2016.10a_dict.pkl`. The older expected MD5 referred to the [optimized distribution on Zenodo](https://zenodo.org/records/18397070). The provenance JSON records which local file was used and its measured hash.
 
