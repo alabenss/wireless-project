@@ -26,7 +26,7 @@ Total trainable parameters: 1,395,291.
 
 ## Run locally
 
-From the project root, create a virtual environment with Python 3.11. The recorded VT-CNN2 run used Python 3.12.15 on CPU.
+From the project root, create a virtual environment with Python 3.11. The recorded VT-CNN2 run used Python 3.12.3 and TensorFlow 2.22.0 on a GPU.
 
 On Windows with PowerShell, run:
 
@@ -42,11 +42,11 @@ The requirements file installs NumPy, pandas, Matplotlib, scikit-learn, TensorFl
 
 1. Place a trusted copy of RadioML RML2016.10a in `dataset/` or in the project root. Both notebooks recognize `RML2016.10a.tar.bz2`, `RML2016.10a_dict.pkl`, and `RML2016.10a_dict_optimized.pkl`. The dataset is excluded from version control. If you supply the archive, the loader extracts the pickle beside it.
 2. Open [Notebook 01](01_Dataset_Exploration_Annotated.ipynb) and run all cells from a fresh kernel to verify the dataset and regenerate the summary tables and signal plots. This replaces the corresponding saved exploration files.
-3. Open [Notebook 02](02_VT-CNN2_Training.ipynb) and run all cells from a fresh kernel to preprocess the data, train VT-CNN2, and evaluate it. It loads the dataset independently. Set `DATASET_PATH` in Section 2 to use a specific copy. The defaults are up to 50 epochs, batches of 1,024, and early stopping after 10 epochs without validation-loss improvement. Set `OUTPUT_DIR` to a new folder to preserve the previous checkpoint, metrics, and plots.
+3. Open [Notebook 02](02_VT-CNN2_Training.ipynb) and run all cells from a fresh kernel to preprocess the data, train VT-CNN2, and evaluate it. It loads the dataset independently. Set `DATASET_PATH` in Section 2 to use a specific copy. Each normalization run defaults to a limit of 100 epochs, batches of 1,024, and early stopping after 10 epochs without validation-loss improvement. Set `OUTPUT_DIR` to a new folder to preserve the previous checkpoint, metrics, and plots.
 
 ### Saved outputs
 
-Open the saved tables and plots directly to review either notebook's results without loading the dataset. To display the saved VT-CNN2 results interactively, run Sections 1 and 2 of Notebook 02, point `OUTPUT_DIR` at the saved run, and then run Section 8. Leave Sections 3–7 unexecuted.
+Open the saved tables and plots directly to review either notebook's results without loading the dataset. To display the saved VT-CNN2 results interactively, set `OUTPUT_DIR` in Section 2 of Notebook 02 to the saved run, then run Sections 1, 2, and 8 in order.
 
 | Output | Location |
 | --- | --- |
