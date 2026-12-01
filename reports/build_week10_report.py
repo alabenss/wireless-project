@@ -286,7 +286,8 @@ def build_report():
             "-10, 0, +10 and +18 dB. Noise masks phase and amplitude structure in the observed "
             "low-SNR frames, while similar spectra remain possible at high SNR.")
     add("RadioML is synthetic. Hardware, carrier offsets and channel conditions can change over-the-air "
-        "I/Q, so measuring transfer requires external captures.")
+        "I/Q, so measuring transfer requires external captures. The splits contain distinct frames. "
+        "RadioML lacks stream IDs, so frames from the same generated stream may appear in different splits.")
     add('[1] DeepSig, <i>RadioML 2016.10A</i>. <link href="https://www.deepsig.ai/datasets/" color="#164F68">DeepSig datasets</link>.<br/>'
         '[2] AMC Semester Project brief, Sections 4.1–4.4 and Table 1.<br/>'
         '[3] T. J. O’Shea et al., <link href="https://arxiv.org/abs/1602.04105" color="#164F68">'
