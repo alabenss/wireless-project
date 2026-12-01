@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 Property,Verified value
 Input file,dataset/RML2016.10a_dict.pkl
 Input bytes,"640,919,653"
@@ -13,3 +14,20 @@ Frames per group,1000
 Total frames,"220,000"
 Shape per frame,"(2, 128)"
 Dtype,float32
+=======
+Item (project §3.1),Value
+File name,RML2016.10a_dict.pkl
+File format,"Python pickle (a dict), read with encoding='latin1'"
+Exact file size (bytes),"640,919,653"
+File size (MiB),611.2
+SHA-256,b29ccc25b00d0718cd3b70ffa9158662ec83f6d9b63ffd845c7bcbe3b3096e8c
+Python object in the file,dict
+Key format,"(modulation label, SNR in dB)"
+Number of keys (groups),220
+Modulation labels,"8PSK, AM-DSB, AM-SSB, BPSK, CPFSK, GFSK, PAM4, QAM16, QAM64, QPSK, WBFM"
+SNR values (dB),"-20, -18, -16, -14, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18"
+"Examples per (modulation, SNR)",[1000]
+Total examples,220000
+Shape of one example,"['(2, 128)']"
+Data type,['float32']
+>>>>>>> 5004cba8da93bad90ef9e2e283c4560594e8e3bc
