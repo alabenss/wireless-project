@@ -1,0 +1,3 @@
+normalization,validation_accuracy,validation_macro_f1,parameters,training_seconds,training_examples,validation_examples,epochs_completed,epoch_limit,best_validation_epoch,best_validation_loss,batch_size,seed,tensorflow,device,dataset_sha256
+Channel-wise standardization,0.543969696969697,0.5574788942085294,1395291,681.7364143860013,154000,33000,50,50,42,1.2139902114868164,1024,42,2.22.0,GPU,b29ccc25b00d0718cd3b70ffa9158662ec83f6d9b63ffd845c7bcbe3b3096e8c
+Per-frame L2,0.5371212121212121,0.5478098203420049,1395291,674.1479830180015,154000,33000,50,50,40,1.2229297161102295,1024,42,2.22.0,GPU,b29ccc25b00d0718cd3b70ffa9158662ec83f6d9b63ffd845c7bcbe3b3096e8c

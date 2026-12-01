@@ -4,9 +4,9 @@
     "normalization_fitted_on": "training_subset_only",
     "random_seed": 42,
     "split_ratios": {
+        "test": 0.15,
         "training": 0.7,
-        "validation": 0.15,
-        "testing": 0.15
+        "validation": 0.15
     },
     "class_mapping": {
         "8PSK": 0,
