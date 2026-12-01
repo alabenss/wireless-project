@@ -18,7 +18,9 @@ VT-CNN2 uses two unpadded convolutions, a 128-unit dense layer and an 11-class s
 
 ## 3:15–4:30 | Baseline results
 
-The saved checkpoint achieved 53.15% accuracy and 54.28% macro-F1 on the full test split. Accuracy was 18.12% at −10 dB and 78.61% at +18 dB. At +18 dB, the largest error was QAM16 predicted as QAM64, which occurred in 103 out of 150 cases for that true class.
+We compared channel-wise standardization and per-frame L2 on the validation set. Standardization reached a validation loss of 1.25 or lower in 12 epochs, compared with 22 for L2. L2 improved validation macro-F1 by 0.29 percentage points in this run, so we kept the faster-training standardization method as our baseline.
+
+We selected the standardized checkpoint at epoch 24 by validation loss. On the separate test set of 33,000 frames, it achieved 53.15% accuracy and 54.28% macro-F1. Accuracy was 18.12% at −10 dB and 78.61% at +18 dB. At +18 dB, the largest error was QAM16 predicted as QAM64, which occurred in 103 out of 150 cases for that true class.
 
 Point to the accuracy-versus-SNR curve. Each point comes from 1,650 held-out frames. Compare the −10 and +18 dB confusion matrices and show what changes along the diagonal. The diagonal gives the fraction correctly classified within each true class. The off-diagonal entries show which classes the model substitutes for one another. Use the high-SNR error as an example of why cleaner observations can still be hard to distinguish.
 

@@ -306,9 +306,32 @@ def build_report():
                             title="Automatic Modulation Classification on RadioML")
     doc.build(story, onFirstPage=page_footer, onLaterPages=page_footer)
 
+    normalization_choice = ""
+    l2_history_path = METRICS.parent / "l2_per_frame" / "metrics" / "training_history.csv"
+    if l2_metrics and l2_history_path.is_file():
+        with l2_history_path.open(encoding="utf-8", newline="") as stream:
+            l2_history = list(csv.DictReader(stream))
+        loss_target = 1.25
+        standard_epoch, l2_epoch = (
+            next(
+                (epoch for epoch, row in enumerate(run_history, 1) if float(row["val_loss"]) <= loss_target),
+                None,
+            )
+            for run_history in (history, l2_history)
+        )
+        if standard_epoch is not None and l2_epoch is not None and standard_epoch < l2_epoch and f1_difference > 0:
+            normalization_choice = (
+                "We compared channel-wise standardization and per-frame L2 on the validation set. "
+                f"Standardization reached a validation loss of {loss_target:.2f} or lower in "
+                f"{standard_epoch} epochs, compared with {l2_epoch} for L2. L2 improved validation "
+                f"macro-F1 by {f1_difference:.2f} percentage points in this run, so we kept the "
+                "faster-training standardization method as our baseline.\n\n"
+            )
+
     score = (
-        f"The saved checkpoint achieved {metrics['accuracy']:.2%} accuracy and "
-        f"{metrics['macro_f1']:.2%} macro-F1 on the full test split. "
+        f"We selected the standardized checkpoint at epoch {metrics['best_validation_epoch']} "
+        f"by validation loss. On the separate test set of {metrics['test_examples']:,} frames, "
+        f"it achieved {metrics['accuracy']:.2%} accuracy and {metrics['macro_f1']:.2%} macro-F1. "
         f"Accuracy was {by_snr[-10]:.2%} at −10 dB and {by_snr[18]:.2%} at +18 dB. "
         f"At +18 dB, the largest error was {high_actual} predicted as {high_predicted}, which occurred "
         f"in {high_count} out of 150 cases for that true class."
@@ -334,7 +357,7 @@ VT-CNN2 uses two unpadded convolutions, a 128-unit dense layer and an 11-class s
 
 ## 3:15–4:30 | Baseline results
 
-{score}
+{normalization_choice}{score}
 
 Point to the accuracy-versus-SNR curve. Each point comes from 1,650 held-out frames. Compare the −10 and +18 dB confusion matrices and show what changes along the diagonal. The diagonal gives the fraction correctly classified within each true class. The off-diagonal entries show which classes the model substitutes for one another. Use the high-SNR error as an example of why cleaner observations can still be hard to distinguish.
 
