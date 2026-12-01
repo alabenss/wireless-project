@@ -1,0 +1,15 @@
+Property,Verified value
+Input file,dataset/RML2016.10a_dict.pkl
+Input bytes,"640,919,653"
+Input SHA-256,b29ccc25b00d0718cd3b70ffa9158662ec83f6d9b63ffd845c7bcbe3b3096e8c
+Loaded pickle,RML2016.10a_dict.pkl
+Format,"Python pickle dictionary with (modulation, SNR) keys"
+Pickle bytes,"640,919,653"
+Pickle SHA-256,b29ccc25b00d0718cd3b70ffa9158662ec83f6d9b63ffd845c7bcbe3b3096e8c
+Modulation labels,"8PSK, AM-DSB, AM-SSB, BPSK, CPFSK, GFSK, PAM4, QAM16, QAM64, QPSK, WBFM"
+SNR levels (dB),"-20, -18, -16, -14, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18"
+Modulation/SNR groups,220
+Frames per group,1000
+Total frames,"220,000"
+Shape per frame,"(2, 128)"
+Dtype,float32
